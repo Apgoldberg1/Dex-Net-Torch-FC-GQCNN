@@ -1,0 +1,94 @@
+# Dex-Net PyTorch FC-GQ-CNN
+[Original Dex-Net GQ-CNN Codebase](https://github.com/BerkeleyAutomation/gqcnn)
+
+**Andrew Goldberg**<sup>1</sup>, **Ken Goldberg**<sup>1</sup>
+
+<sup>1</sup>AUTOLab at the University of California, Berkeley
+
+
+This repo is a PyTorch reimplementation of the Dex-Net 4.0 **Fully-Convolutional Grasp Quality Convolutional Neural Network** (FC-GQ-CNN) parallel-jaw grasp planner. The network takes a depth image and gripper depth as input and outputs grasp quality scores for 16 different angles at each pixel.
+
+The bundled weights (`FC-GQCNN-4.0-PJ`) were converted from the original Dex-Net 4.0 TensorFlow 1.15 checkpoint (TF -> ONNX -> PyTorch), then matched with a `torch.nn.Module` implementation so they load and run as standard PyTorch. Outputs have been verified against the original codebase.
+
+
+## Install
+
+```
+uv sync
+```
+
+or, as a library in another project:
+
+```
+uv add dex-net-inference
+```
+
+## Python API
+
+```python
+import numpy as np
+from dex_net_inference import load_model, predict_grasp
+
+depth = np.load("depth.npy")
+
+model = load_model()
+grasp = predict_grasp(model, depth)
+```
+
+## CLI
+
+```
+uv run dex-net-grasp --source-fx 386.5 --depth examples/red_gearbox/depth.npz --output out.png --crop .125 .25 0.3 0.3
+```
+
+The `--source-fx` flag rescales the depth image from your camera's focal length to match the training camera's fx (~552.5). Use this when your camera has different intrinsics.
+
+
+Use `--crop` to remove table edges or background regions that would otherwise waste depth bins on irrelevant depths.
+
+## Example usage
+
+`examples/` contains sample depth images captured with a ZED Mini stereo camera (HD720 native fx, fy = 773). The saved images are half-resolution (640x360), so use `--source-fx 386.5` (773/2) as the source intrinsics.
+
+```
+uv run python main.py
+```
+
+See [main.py](main.py) for a minimal script that loads a depth image, crops, rescales intrinsics, and runs grasp prediction.
+
+![Example grasp output](example_grasp.png)
+
+## Input Requirements
+
+To get the best performance from the model, it's important to match the expected input distribution. The image should be top-down of one or multiple objects on a planar surface and the depth values should be in meters.
+
+### Camera distance
+The model expects an overhead camera at ~0.7 m from the workspace surface.
+
+### Intrinsics rescaling
+Use `rescale_image` to spatially rescale depth images from a different camera to match the PhoXi training camera's fx, fy ~ 552.5. The `--source-fx` CLI flag does this automatically.
+
+### Depth bin sensitivity
+The depth bin range is computed from the min and max depth values across the entire image. Extraneous large depth values (e.g. from table edges, background) increase the max and waste bins on irrelevant depths. Crop the image to the workspace region (use `--crop`) to keep bins focused on the objects.
+
+### Grasp depth
+`grasp.depth` is the distance in meters from the camera to the gripper closing point, measured along the camera's optical axis.
+
+### Internal normalization
+The model normalizes depth internally during the forward pass: `(pixel_depth - depth_bin_center - mean) / std`, using precomputed training statistics. No external normalization is needed.
+
+### Segmask filtering
+An optional binary segmask restricts grasp candidates to a specific region. Predictions outside the mask are zeroed out. If omitted, all non-zero depth pixels are treated as valid grasp locations.
+
+### Gripper size
+The model plans grasps for a gripper with a 5cm max opening.
+
+# Citation
+```
+@misc{goldberg2026torchgqcnn,
+  title   = {Dex-Net PyTorch FC-GQ-CNN},
+  author  = {Goldberg, Andrew and Goldberg, Ken},
+  year    = {2026},
+  url     = {https://github.com/Apgoldberg1/Dex-Net-Torch-FC-GQCNN},
+}
+```

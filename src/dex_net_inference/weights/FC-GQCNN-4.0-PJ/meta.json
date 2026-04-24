@@ -1,0 +1,19 @@
+{
+  "checkpoint": "FC-GQCNN-4.0-PJ",
+  "angular_bins": 16,
+  "num_classes_per_bin": 2,
+  "recep_field_h": 96,
+  "recep_field_w": 96,
+  "gqcnn_stride": 4,
+  "conv2_2_out_hw_at_96": [
+    17,
+    17
+  ],
+  "fc3_in": 4624,
+  "fc3_out": 128,
+  "fc4_out": 128,
+  "fc5_out": 32,
+  "input_depth_mode": "im_depth_sub",
+  "gripper_mode": "parallel_jaw",
+  "leaky_relu_alpha": 0.0
+}
