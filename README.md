@@ -28,12 +28,23 @@ uv add "git+https://github.com/Apgoldberg1/Dex-Net-Torch-FC-GQCNN"
 
 ```python
 import numpy as np
-from dex_net_inference import load_model, predict_grasp
+from dex_net_inference import crop_image, load_model, predict_grasp, rescale_image
 
-depth = np.load("depth.npy")
+# Load depth image (H x W float32, values in meters)
+depth = np.load("depth.npz")["depth"].astype(np.float32)
+
+# Optional: crop to workspace to avoid wasting depth bins on background
+depth = crop_image(depth, crop=(0.125, 0.25, 0.0, 0.0))
+
+# Rescale from your camera's focal length to match the training camera (fx ~552.5)
+SOURCE_FX = 386.5  # e.g. ZED Mini HD720 at half-res: 773 / 2
+depth = rescale_image(depth, SOURCE_FX)
 
 model = load_model()
 grasp = predict_grasp(model, depth)
+
+print(f"center=({grasp.cx}, {grasp.cy})  angle={grasp.angle:+.3f} rad  "
+      f"depth={grasp.depth:.3f} m  Q={grasp.q:.4f}")
 ```
 
 ## CLI
